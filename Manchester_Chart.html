@@ -1,0 +1,1711 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <!-- Self-contained build of web/index.html (pipeline/build_standalone.py). Edit the files in web/, not this one. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manchester flats vs terraces</title>
+  <meta name="description" content="Median prices of flats and terraced houses sold in the City of Manchester, Q1 2015 to Q2 2026, with 95% bootstrap intervals, from HM Land Registry Price Paid Data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
+  <style>
+:root {
+  --surface: #FFFFFF;
+  --text: #172B3A;
+  --muted: #4B5963;
+  --rule: #DFE4E7;
+  --flat: #0072B2;       /* Okabe & Ito blue */
+  --terraced: #D55E00;   /* Okabe & Ito vermillion */
+  --font: "Source Sans 3", Arial, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 32px;
+}
+
+.chart { margin: 0; }
+
+.chart-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0 0 10px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  flex: 1 1 520px;
+}
+.key li { display: inline-flex; align-items: center; gap: 8px; }
+.key li svg { flex: none; }
+.key-axis { color: var(--muted); }
+
+
+.plot {
+  position: relative;
+  border-radius: 4px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+}
+.plot:focus { outline: none; }
+.plot:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+.plot svg { display: block; overflow: visible; }
+.plot svg text { font-family: var(--font); }
+.plot .num { font-variant-numeric: tabular-nums; }
+
+/* Readout: anchored to the selected quarter, below the axis. */
+.readout-track { position: relative; height: 96px; margin-top: 2px; }
+.readout {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  max-width: 100%;
+  padding: 0 0 0 9px;
+  border-left: 1px solid var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ro-ci { color: var(--muted); font-size: 13px; white-space: normal; }
+.ro-ci .too-close { color: var(--text); font-weight: 600; }
+.readout.flip { padding: 0 9px 0 0; border-left: 0; border-right: 1px solid var(--text); text-align: right; }
+.readout.centred { padding: 0; border: 0; }
+.readout p { margin: 0; line-height: 1.45; }
+.readout .ro-head strong { font-weight: 700; }
+.ro-row { display: flex; align-items: baseline; gap: 8px; }
+.readout.flip .ro-row { justify-content: flex-end; }
+.ro-row svg { align-self: center; flex: none; }
+.ro-row strong { font-weight: 600; }
+.ro-label { color: var(--muted); }
+
+.source {
+  margin: 10px 0 0;
+  max-width: 60em;
+  font-size: 12px;
+  color: var(--muted);
+}
+.source a { color: inherit; text-underline-offset: 2px; }
+.source a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .page { padding: 20px 16px 24px; }
+  .readout-track { height: 100px; }
+  .key { gap: 2px 16px; }
+  .key-detail { display: none; }
+}
+
+@media (forced-colors: active) {
+  .plot:focus-visible { outline: 2px solid CanvasText; }
+}
+
+</style>
+</head>
+<body>
+  <main class="page">
+    <!-- Screen-reader title; the visual page shows only the graph. -->
+    <h1 id="headline" class="sr-only">Manchester terraces sold for more than flats for seven quarters running</h1>
+
+    <figure class="chart" aria-labelledby="headline">
+      <div class="chart-top">
+        <ul class="key" aria-hidden="true">
+          <li><svg width="28" height="12" focusable="false"><line x1="1" y1="6" x2="27" y2="6" stroke="#0072B2" stroke-width="2" stroke-linecap="round"/></svg>Flats and maisonettes</li>
+          <li><svg width="28" height="12" focusable="false"><line x1="0" y1="6" x2="28" y2="6" stroke="#D55E00" stroke-width="2" stroke-dasharray="7 4"/></svg>Terraced houses</li>
+          <li><svg width="22" height="12" focusable="false"><rect x="0" y="0" width="11" height="12" fill="#0072B2" fill-opacity="0.16"/><rect x="11" y="0" width="11" height="12" fill="#D55E00" fill-opacity="0.16"/></svg>Shading: type that sold for more</li>
+          <li><svg width="22" height="12" focusable="false"><defs><pattern id="key-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#4B5963" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="22" height="12" fill="url(#key-hatch)"/></svg>Hatched: too close to call<span class="key-detail">&nbsp;(95% CI includes £0)</span></li>
+          <li class="key-axis">Median sale price, City of Manchester</li>
+        </ul>
+      </div>
+
+      <div id="plot" class="plot" tabindex="0" role="slider"
+           aria-label="Quarter selector for the chart of median prices"
+           aria-describedby="chart-hint"
+           aria-valuemin="1" aria-valuemax="46" aria-valuenow="46"
+           aria-valuetext="Q2 2026">
+        <svg id="chart-svg" aria-hidden="true" focusable="false"></svg>
+      </div>
+
+      <!-- One fixed readout under the plot; it follows the selected quarter and never covers data. -->
+      <div class="readout-track" aria-hidden="true">
+        <div class="readout" id="readout">
+          <p class="ro-head"><strong id="ro-quarter">Q2 2026</strong> <span id="ro-gap">terraces £57,500 more</span></p>
+          <p class="ro-ci"><span id="ro-ci">95% CI £41,999 to £70,000</span> · <span id="ro-status">clear lead</span></p>
+          <p class="ro-row"><svg width="22" height="10" focusable="false"><line x1="1" y1="5" x2="21" y2="5" stroke="#0072B2" stroke-width="2" stroke-linecap="round"/></svg><strong id="ro-flat">£202,500</strong><span class="ro-label">flats · <span id="ro-flat-n">323 sales</span></span></p>
+          <p class="ro-row"><svg width="22" height="10" focusable="false"><line x1="0" y1="5" x2="22" y2="5" stroke="#D55E00" stroke-width="2" stroke-dasharray="7 4"/></svg><strong id="ro-terraced">£260,000</strong><span class="ro-label">terraced · <span id="ro-terraced-n">249 sales</span></span></p>
+        </div>
+      </div>
+
+      <figcaption class="source">Source: HM Land Registry Price Paid Data, 2015–2026 (October 2026 release); 95% intervals from 2,000 bootstrap resamples per quarter. Contains HM Land Registry data © Crown copyright and database right 2021, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</figcaption>
+    </figure>
+
+    <!-- Accessible twin of the chart: read by screen readers, not shown on screen. -->
+    <div class="sr-only">
+      <p id="chart-hint">Use the left and right arrow keys to move between quarters, Page Up and Page Down to move by a year, and Home and End to jump to the first and last quarter.</p>
+      <p id="chart-description"></p>
+      <table>
+        <caption>Median sale price, 95% interval for the difference, and number of standard sales by quarter, City of Manchester</caption>
+        <thead>
+          <tr>
+            <th scope="col">Quarter</th>
+            <th scope="col">Flats and maisonettes</th>
+            <th scope="col">Terraced houses</th>
+            <th scope="col">Which sold for more</th>
+            <th scope="col">95% interval for the difference</th>
+            <th scope="col">Flat sales</th>
+            <th scope="col">Terraced sales</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+/* data.js */
+// Generated by pipeline/prepare.py - do not edit by hand.
+// Quarterly aggregates only; no individual sales are shipped to the browser.
+(function (root) {
+  var DATA = {
+ "meta": {
+  "generatedUtc": "2026-11-25T23:06:22+00:00",
+  "retrievedUtc": "2026-11-25T22:15:06+00:00",
+  "release": "HM Land Registry Price Paid Data, yearly files 2015-2026",
+  "studyStart": "2015-01-01",
+  "studyEnd": "2026-06-30",
+  "eligibleSales": 46803,
+  "flatSales": 26277,
+  "terracedSales": 20526,
+  "bootstrap": {
+   "replicates": 2000,
+   "seed": 1143,
+   "level": 0.95
+  }
+ },
+ "quarters": [
+  {
+   "q": "2015-Q1",
+   "flat": 135000,
+   "terraced": 115550,
+   "gap": -19450,
+   "flatSales": 635,
+   "terracedSales": 492,
+   "flatLo": 132000,
+   "flatHi": 142000,
+   "terracedLo": 112950,
+   "terracedHi": 122481.9625,
+   "gapLo": -27000,
+   "gapHi": -12000,
+   "flatNewBuildShare": 0.343
+  },
+  {
+   "q": "2015-Q2",
+   "flat": 145000,
+   "terraced": 120000,
+   "gap": -25000,
+   "flatSales": 555,
+   "terracedSales": 581,
+   "flatLo": 137247,
+   "flatHi": 150000,
+   "terracedLo": 115000,
+   "terracedHi": 126000,
+   "gapLo": -32000,
+   "gapHi": -15000,
+   "flatNewBuildShare": 0.128
+  },
+  {
+   "q": "2015-Q3",
+   "flat": 150000,
+   "terraced": 120000,
+   "gap": -30000,
+   "flatSales": 716,
+   "terracedSales": 653,
+   "flatLo": 145000,
+   "flatHi": 155000,
+   "terracedLo": 115000,
+   "terracedHi": 125000,
+   "gapLo": -37500,
+   "gapHi": -23994.5,
+   "flatNewBuildShare": 0.096
+  },
+  {
+   "q": "2015-Q4",
+   "flat": 147250,
+   "terraced": 123000,
+   "gap": -24250,
+   "flatSales": 700,
+   "terracedSales": 661,
+   "flatLo": 141000,
+   "flatHi": 152000,
+   "terracedLo": 118000,
+   "terracedHi": 128950,
+   "gapLo": -31000,
+   "gapHi": -16000,
+   "flatNewBuildShare": 0.079
+  },
+  {
+   "q": "2016-Q1",
+   "flat": 145000,
+   "terraced": 128000,
+   "gap": -17000,
+   "flatSales": 939,
+   "terracedSales": 720,
+   "flatLo": 140000,
+   "flatHi": 150000,
+   "terracedLo": 124950,
+   "terracedHi": 134925.625,
+   "gapLo": -24956.125,
+   "gapHi": -9500,
+   "flatNewBuildShare": 0.094
+  },
+  {
+   "q": "2016-Q2",
+   "flat": 155000,
+   "terraced": 129250,
+   "gap": -25750,
+   "flatSales": 477,
+   "terracedSales": 480,
+   "flatLo": 148000,
+   "flatHi": 160000,
+   "terracedLo": 122750,
+   "terracedHi": 135000,
+   "gapLo": -35000,
+   "gapHi": -16000,
+   "flatNewBuildShare": 0.096
+  },
+  {
+   "q": "2016-Q3",
+   "flat": 152000,
+   "terraced": 131500,
+   "gap": -20500,
+   "flatSales": 717,
+   "terracedSales": 610,
+   "flatLo": 145000,
+   "flatHi": 155027.5,
+   "terracedLo": 126550,
+   "terracedHi": 137625,
+   "gapLo": -26002.5,
+   "gapHi": -12246.875,
+   "flatNewBuildShare": 0.142
+  },
+  {
+   "q": "2016-Q4",
+   "flat": 173000,
+   "terraced": 134950,
+   "gap": -38050,
+   "flatSales": 682,
+   "terracedSales": 579,
+   "flatLo": 165000,
+   "flatHi": 181225,
+   "terracedLo": 129000,
+   "terracedHi": 137000,
+   "gapLo": -49000,
+   "gapHi": -30000,
+   "flatNewBuildShare": 0.238
+  },
+  {
+   "q": "2017-Q1",
+   "flat": 161000,
+   "terraced": 130000,
+   "gap": -31000,
+   "flatSales": 532,
+   "terracedSales": 477,
+   "flatLo": 156250,
+   "flatHi": 169000,
+   "terracedLo": 126500,
+   "terracedHi": 136000,
+   "gapLo": -40000,
+   "gapHi": -23500,
+   "flatNewBuildShare": 0.045
+  },
+  {
+   "q": "2017-Q2",
+   "flat": 150200,
+   "terraced": 130000,
+   "gap": -20200,
+   "flatSales": 652,
+   "terracedSales": 515,
+   "flatLo": 145500,
+   "flatHi": 157000,
+   "terracedLo": 125000,
+   "terracedHi": 135995,
+   "gapLo": -29000,
+   "gapHi": -11841.5,
+   "flatNewBuildShare": 0.224
+  },
+  {
+   "q": "2017-Q3",
+   "flat": 187800,
+   "terraced": 140000,
+   "gap": -47800,
+   "flatSales": 737,
+   "terracedSales": 537,
+   "flatLo": 180000,
+   "flatHi": 192000,
+   "terracedLo": 134998.75,
+   "terracedHi": 145000,
+   "gapLo": -55000,
+   "gapHi": -38948.125,
+   "flatNewBuildShare": 0.049
+  },
+  {
+   "q": "2017-Q4",
+   "flat": 174950,
+   "terraced": 143950,
+   "gap": -31000,
+   "flatSales": 599,
+   "terracedSales": 537,
+   "flatLo": 165100,
+   "flatHi": 182000,
+   "terracedLo": 140000,
+   "terracedHi": 149100,
+   "gapLo": -40000,
+   "gapHi": -20150,
+   "flatNewBuildShare": 0.075
+  },
+  {
+   "q": "2018-Q1",
+   "flat": 172000,
+   "terraced": 140000,
+   "gap": -32000,
+   "flatSales": 511,
+   "terracedSales": 486,
+   "flatLo": 160000,
+   "flatHi": 180000,
+   "terracedLo": 132487.5,
+   "terracedHi": 149972.5,
+   "gapLo": -44500,
+   "gapHi": -19500,
+   "flatNewBuildShare": 0.127
+  },
+  {
+   "q": "2018-Q2",
+   "flat": 180000,
+   "terraced": 150000,
+   "gap": -30000,
+   "flatSales": 532,
+   "terracedSales": 510,
+   "flatLo": 175000,
+   "flatHi": 185500,
+   "terracedLo": 141250,
+   "terracedHi": 157750,
+   "gapLo": -40500,
+   "gapHi": -22000,
+   "flatNewBuildShare": 0.126
+  },
+  {
+   "q": "2018-Q3",
+   "flat": 170000,
+   "terraced": 150000,
+   "gap": -20000,
+   "flatSales": 600,
+   "terracedSales": 499,
+   "flatLo": 162250,
+   "flatHi": 175000,
+   "terracedLo": 143500,
+   "terracedHi": 156000,
+   "gapLo": -28750,
+   "gapHi": -10000,
+   "flatNewBuildShare": 0.11
+  },
+  {
+   "q": "2018-Q4",
+   "flat": 177250,
+   "terraced": 156625,
+   "gap": -20625,
+   "flatSales": 512,
+   "terracedSales": 494,
+   "flatLo": 170000,
+   "flatHi": 186000,
+   "terracedLo": 149000,
+   "terracedHi": 162500,
+   "gapLo": -33625,
+   "gapHi": -10000,
+   "flatNewBuildShare": 0.072
+  },
+  {
+   "q": "2019-Q1",
+   "flat": 170000,
+   "terraced": 145500,
+   "gap": -24500,
+   "flatSales": 452,
+   "terracedSales": 456,
+   "flatLo": 164000,
+   "flatHi": 176275,
+   "terracedLo": 138750,
+   "terracedHi": 155500,
+   "gapLo": -35028.125,
+   "gapHi": -13000,
+   "flatNewBuildShare": 0.097
+  },
+  {
+   "q": "2019-Q2",
+   "flat": 195000,
+   "terraced": 155000,
+   "gap": -40000,
+   "flatSales": 533,
+   "terracedSales": 465,
+   "flatLo": 186800,
+   "flatHi": 202000,
+   "terracedLo": 149000,
+   "terracedHi": 160000,
+   "gapLo": -50000,
+   "gapHi": -30000,
+   "flatNewBuildShare": 0.308
+  },
+  {
+   "q": "2019-Q3",
+   "flat": 185000,
+   "terraced": 160000,
+   "gap": -25000,
+   "flatSales": 565,
+   "terracedSales": 454,
+   "flatLo": 180000,
+   "flatHi": 190000,
+   "terracedLo": 155000,
+   "terracedHi": 165000,
+   "gapLo": -33506.25,
+   "gapHi": -18500,
+   "flatNewBuildShare": 0.136
+  },
+  {
+   "q": "2019-Q4",
+   "flat": 179950,
+   "terraced": 160000,
+   "gap": -19950,
+   "flatSales": 438,
+   "terracedSales": 475,
+   "flatLo": 169974.375,
+   "flatHi": 187250,
+   "terracedLo": 155250,
+   "terracedHi": 170000,
+   "gapLo": -27730.625,
+   "gapHi": -5000,
+   "flatNewBuildShare": 0.146
+  },
+  {
+   "q": "2020-Q1",
+   "flat": 243335,
+   "terraced": 160000,
+   "gap": -83335,
+   "flatSales": 664,
+   "terracedSales": 400,
+   "flatLo": 230000,
+   "flatHi": 250000,
+   "terracedLo": 148500,
+   "terracedHi": 165000,
+   "gapLo": -98071.375,
+   "gapHi": -68996.3125,
+   "flatNewBuildShare": 0.462
+  },
+  {
+   "q": "2020-Q2",
+   "flat": 225000,
+   "terraced": 158500,
+   "gap": -66500,
+   "flatSales": 425,
+   "terracedSales": 228,
+   "flatLo": 210000,
+   "flatHi": 237000,
+   "terracedLo": 150000,
+   "terracedHi": 165000,
+   "gapLo": -81042,
+   "gapHi": -52000,
+   "flatNewBuildShare": 0.588
+  },
+  {
+   "q": "2020-Q3",
+   "flat": 207000,
+   "terraced": 182000,
+   "gap": -25000,
+   "flatSales": 617,
+   "terracedSales": 364,
+   "flatLo": 195000,
+   "flatHi": 215500,
+   "terracedLo": 175000,
+   "terracedHi": 187250,
+   "gapLo": -35000,
+   "gapHi": -11274.25,
+   "flatNewBuildShare": 0.562
+  },
+  {
+   "q": "2020-Q4",
+   "flat": 229841,
+   "terraced": 180000,
+   "gap": -49841,
+   "flatSales": 723,
+   "terracedSales": 516,
+   "flatLo": 220000,
+   "flatHi": 236790.05,
+   "terracedLo": 172500,
+   "terracedHi": 186995.0625,
+   "gapLo": -60025.625,
+   "gapHi": -37967.475,
+   "flatNewBuildShare": 0.473
+  },
+  {
+   "q": "2021-Q1",
+   "flat": 240000,
+   "terraced": 194995,
+   "gap": -45005,
+   "flatSales": 725,
+   "terracedSales": 511,
+   "flatLo": 225000,
+   "flatHi": 250000,
+   "terracedLo": 180000,
+   "terracedHi": 205000,
+   "gapLo": -63000,
+   "gapHi": -29817,
+   "flatNewBuildShare": 0.448
+  },
+  {
+   "q": "2021-Q2",
+   "flat": 235300,
+   "terraced": 201500,
+   "gap": -33800,
+   "flatSales": 710,
+   "terracedSales": 529,
+   "flatLo": 228222,
+   "flatHi": 250000,
+   "terracedLo": 195000,
+   "terracedHi": 209995,
+   "gapLo": -50050,
+   "gapHi": -21296.625,
+   "flatNewBuildShare": 0.43
+  },
+  {
+   "q": "2021-Q3",
+   "flat": 205000,
+   "terraced": 200000,
+   "gap": -5000,
+   "flatSales": 528,
+   "terracedSales": 501,
+   "flatLo": 196000,
+   "flatHi": 210012.5,
+   "terracedLo": 190000,
+   "terracedHi": 210000,
+   "gapLo": -17997.5625,
+   "gapHi": 7512.375,
+   "flatNewBuildShare": 0.288
+  },
+  {
+   "q": "2021-Q4",
+   "flat": 230000,
+   "terraced": 195000,
+   "gap": -35000,
+   "flatSales": 717,
+   "terracedSales": 434,
+   "flatLo": 222500,
+   "flatHi": 242000,
+   "terracedLo": 187000,
+   "terracedHi": 210000,
+   "gapLo": -50000,
+   "gapHi": -20248.25,
+   "flatNewBuildShare": 0.273
+  },
+  {
+   "q": "2022-Q1",
+   "flat": 255000,
+   "terraced": 200000,
+   "gap": -55000,
+   "flatSales": 713,
+   "terracedSales": 362,
+   "flatLo": 245826,
+   "flatHi": 266000,
+   "terracedLo": 192981.875,
+   "terracedHi": 217000,
+   "gapLo": -67980.5,
+   "gapHi": -35023.4,
+   "flatNewBuildShare": 0.419
+  },
+  {
+   "q": "2022-Q2",
+   "flat": 251000,
+   "terraced": 214000,
+   "gap": -37000,
+   "flatSales": 767,
+   "terracedSales": 385,
+   "flatLo": 241800,
+   "flatHi": 265000,
+   "terracedLo": 200000,
+   "terracedHi": 225000,
+   "gapLo": -59005,
+   "gapHi": -25000,
+   "flatNewBuildShare": 0.494
+  },
+  {
+   "q": "2022-Q3",
+   "flat": 230000,
+   "terraced": 220000,
+   "gap": -10000,
+   "flatSales": 589,
+   "terracedSales": 435,
+   "flatLo": 220000,
+   "flatHi": 242500,
+   "terracedLo": 210000,
+   "terracedHi": 230000,
+   "gapLo": -27000,
+   "gapHi": 5000,
+   "flatNewBuildShare": 0.268
+  },
+  {
+   "q": "2022-Q4",
+   "flat": 208000,
+   "terraced": 230000,
+   "gap": 22000,
+   "flatSales": 515,
+   "terracedSales": 461,
+   "flatLo": 200000,
+   "flatHi": 215000,
+   "terracedLo": 220000,
+   "terracedHi": 238000,
+   "gapLo": 12000,
+   "gapHi": 35000,
+   "flatNewBuildShare": 0.163
+  },
+  {
+   "q": "2023-Q1",
+   "flat": 210000,
+   "terraced": 224000,
+   "gap": 14000,
+   "flatSales": 351,
+   "terracedSales": 376,
+   "flatLo": 198000,
+   "flatHi": 220000,
+   "terracedLo": 209990,
+   "terracedHi": 235000,
+   "gapLo": -3506.25,
+   "gapHi": 30000,
+   "flatNewBuildShare": 0.165
+  },
+  {
+   "q": "2023-Q2",
+   "flat": 231734,
+   "terraced": 217500,
+   "gap": -14234,
+   "flatSales": 350,
+   "terracedSales": 328,
+   "flatLo": 215000,
+   "flatHi": 243750,
+   "terracedLo": 205000,
+   "terracedHi": 228750,
+   "gapLo": -30252.5,
+   "gapHi": 5000,
+   "flatNewBuildShare": 0.246
+  },
+  {
+   "q": "2023-Q3",
+   "flat": 260000,
+   "terraced": 215000,
+   "gap": -45000,
+   "flatSales": 579,
+   "terracedSales": 340,
+   "flatLo": 251781,
+   "flatHi": 269950,
+   "terracedLo": 205000,
+   "terracedHi": 226000,
+   "gapLo": -60000,
+   "gapHi": -30249.025,
+   "flatNewBuildShare": 0.399
+  },
+  {
+   "q": "2023-Q4",
+   "flat": 244500,
+   "terraced": 230000,
+   "gap": -14500,
+   "flatSales": 460,
+   "terracedSales": 339,
+   "flatLo": 233000,
+   "flatHi": 260000,
+   "terracedLo": 220000,
+   "terracedHi": 240000,
+   "gapLo": -30000,
+   "gapHi": 1000,
+   "flatNewBuildShare": 0.267
+  },
+  {
+   "q": "2024-Q1",
+   "flat": 217350,
+   "terraced": 220000,
+   "gap": 2650,
+   "flatSales": 422,
+   "terracedSales": 295,
+   "flatLo": 203000,
+   "flatHi": 225000,
+   "terracedLo": 207000,
+   "terracedHi": 230000,
+   "gapLo": -13240,
+   "gapHi": 20000,
+   "flatNewBuildShare": 0.23
+  },
+  {
+   "q": "2024-Q2",
+   "flat": 292312,
+   "terraced": 230000,
+   "gap": -62312,
+   "flatSales": 756,
+   "terracedSales": 335,
+   "flatLo": 286538,
+   "flatHi": 300588,
+   "terracedLo": 220000,
+   "terracedHi": 240000,
+   "gapLo": -79209.1625,
+   "gapHi": -50565.325,
+   "flatNewBuildShare": 0.598
+  },
+  {
+   "q": "2024-Q3",
+   "flat": 235000,
+   "terraced": 230250,
+   "gap": -4750,
+   "flatSales": 539,
+   "terracedSales": 338,
+   "flatLo": 225000,
+   "flatHi": 245000,
+   "terracedLo": 220000,
+   "terracedHi": 243012.5,
+   "gapLo": -19500,
+   "gapHi": 14000,
+   "flatNewBuildShare": 0.2
+  },
+  {
+   "q": "2024-Q4",
+   "flat": 210000,
+   "terraced": 232000,
+   "gap": 22000,
+   "flatSales": 435,
+   "terracedSales": 369,
+   "flatLo": 200000,
+   "flatHi": 218000,
+   "terracedLo": 221500,
+   "terracedHi": 242000,
+   "gapLo": 10000,
+   "gapHi": 39000,
+   "flatNewBuildShare": 0.067
+  },
+  {
+   "q": "2025-Q1",
+   "flat": 219475,
+   "terraced": 241500,
+   "gap": 22025,
+   "flatSales": 486,
+   "terracedSales": 433,
+   "flatLo": 205025,
+   "flatHi": 225000,
+   "terracedLo": 230000,
+   "terracedHi": 250000,
+   "gapLo": 10000,
+   "gapHi": 40000,
+   "flatNewBuildShare": 0.082
+  },
+  {
+   "q": "2025-Q2",
+   "flat": 214077.5,
+   "terraced": 230000,
+   "gap": 15922.5,
+   "flatSales": 392,
+   "terracedSales": 274,
+   "flatLo": 200000,
+   "flatHi": 222500,
+   "terracedLo": 215000,
+   "terracedHi": 238000,
+   "gapLo": -1.9375,
+   "gapHi": 30500,
+   "flatNewBuildShare": 0.133
+  },
+  {
+   "q": "2025-Q3",
+   "flat": 220000,
+   "terraced": 249999,
+   "gap": 29999,
+   "flatSales": 516,
+   "terracedSales": 363,
+   "flatLo": 212000,
+   "flatHi": 230000,
+   "terracedLo": 240000,
+   "terracedHi": 260000,
+   "gapLo": 15000,
+   "gapHi": 43250.25,
+   "flatNewBuildShare": 0.141
+  },
+  {
+   "q": "2025-Q4",
+   "flat": 250000,
+   "terraced": 255000,
+   "gap": 5000,
+   "flatSales": 540,
+   "terracedSales": 377,
+   "flatLo": 237500,
+   "flatHi": 263500,
+   "terracedLo": 242400,
+   "terracedHi": 264000,
+   "gapLo": -12506.25,
+   "gapHi": 20495,
+   "flatNewBuildShare": 0.257
+  },
+  {
+   "q": "2026-Q1",
+   "flat": 205000,
+   "terraced": 256500,
+   "gap": 51500,
+   "flatSales": 351,
+   "terracedSales": 303,
+   "flatLo": 200000,
+   "flatHi": 214500,
+   "terracedLo": 248450,
+   "terracedHi": 265000,
+   "gapLo": 38438.75,
+   "gapHi": 60000,
+   "flatNewBuildShare": 0.028
+  },
+  {
+   "q": "2026-Q2",
+   "flat": 202500,
+   "terraced": 260000,
+   "gap": 57500,
+   "flatSales": 323,
+   "terracedSales": 249,
+   "flatLo": 195000,
+   "flatHi": 210000,
+   "terracedLo": 246500,
+   "terracedHi": 270000,
+   "gapLo": 41998.75,
+   "gapHi": 70000,
+   "flatNewBuildShare": 0.003
+  }
+ ]
+};
+  if (typeof module === "object" && module.exports) module.exports = DATA;
+  else root.MANCHESTER_DATA = DATA;
+})(typeof self !== "undefined" ? self : this);
+
+</script>
+  <script>
+/* model.js */
+/* Pure functions for the Manchester chart: wording, formatting, scales and layout
+   helpers. No DOM access, so the Node tests load this file directly.
+   Data parsing and calculation live in pipeline/; drawing lives in chart.js. */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.ChartModel = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* Okabe & Ito (2008) colour-universal-design palette, as recommended by Wong (2011,
+     Nature Methods): blue #0072B2 and vermillion #D55E00. Validated for protanopia,
+     deuteranopia and tritanopia; the dash keeps the series apart in greyscale. */
+  var SERIES = [
+    { key: "flat", salesKey: "flatSales", lo: "flatLo", hi: "flatHi",
+      name: "Flats and maisonettes", short: "Flats", color: "#0072B2", dash: "" },
+    { key: "terraced", salesKey: "terracedSales", lo: "terracedLo", hi: "terracedHi",
+      name: "Terraced houses", short: "Terraced", color: "#D55E00", dash: "7 4" }
+  ];
+
+  var WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+    "nine", "ten", "eleven", "twelve"];
+
+  function numberWord(n) { return n >= 0 && n < WORDS.length ? WORDS[n] : String(n); }
+
+  function groupThousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+
+  /* Display rounding rule: every amount shown is rounded to the nearest whole pound,
+     halves away from zero. Calculations always use the unrounded medians, which can
+     end in 50p when a quarter has an even number of sales. */
+  function roundPounds(v) { return v < 0 ? -Math.round(-v) : Math.round(v); }
+
+  function formatPounds(v) {
+    if (!isNum(v)) return "no estimate";
+    var r = roundPounds(v);
+    return (r < 0 ? "−" : "") + "£" + groupThousands(Math.abs(r));
+  }
+
+  function formatAxis(v) {
+    return v === 0 ? "£0" : "£" + groupThousands(Math.round(v / 1000)) + "k";
+  }
+
+  function formatCount(n, one, many) { return groupThousands(n) + " " + (n === 1 ? one : many); }
+
+  function parseQuarter(q) {
+    var m = /^(\d{4})-Q([1-4])$/.exec(q);
+    if (!m) throw new Error("Bad quarter: " + q);
+    return { year: +m[1], quarter: +m[2] };
+  }
+
+  function quarterLabel(q) { var p = parseQuarter(q); return "Q" + p.quarter + " " + p.year; }
+
+  /* Signed gap = terraced median minus flat median. Negative means flats sold for more. */
+  function gap(row) {
+    return isNum(row.flat) && isNum(row.terraced) ? row.terraced - row.flat : null;
+  }
+
+  function leader(row) {
+    var g = gap(row);
+    if (g === null) return null;
+    return g > 0 ? "terraced" : g < 0 ? "flat" : "equal";
+  }
+
+  function gapSentence(row) {
+    var who = leader(row);
+    if (who === null) {
+      if (!isNum(row.flat) && !isNum(row.terraced)) {
+        return "No sales of either type were recorded, so there is no comparison.";
+      }
+      return "No " + (isNum(row.flat) ? "terraced" : "flat") +
+        " sales were recorded, so there is no comparison.";
+    }
+    var amount = formatPounds(Math.abs(gap(row)));
+    if (who === "terraced") return "The median terraced house sold for " + amount + " more than the median flat.";
+    if (who === "flat") return "The median flat sold for " + amount + " more than the median terraced house.";
+    return "The median flat and the median terraced house sold for the same price.";
+  }
+
+  /* Short form for the data table, e.g. "Terraces by £22,000". */
+  function gapShort(row) {
+    var who = leader(row);
+    if (who === null) return "No comparison";
+    if (who === "equal") return "Same price";
+    return (who === "terraced" ? "Terraces" : "Flats") + " by " + formatPounds(Math.abs(gap(row)));
+  }
+
+  function salesText(n) { return n ? "median of " + formatCount(n, "sale", "sales") : "no sales"; }
+
+  /* Compact form for the on-chart readout, e.g. "terraces £22,000 more". */
+  function gapPhrase(row) {
+    var who = leader(row);
+    if (who === null) return "no comparison";
+    if (who === "equal") return "same price";
+    return (who === "terraced" ? "terraces " : "flats ") + formatPounds(Math.abs(gap(row))) + " more";
+  }
+
+  /* Is the lead clear of sampling noise? True when the 95% bootstrap interval for the
+     gap excludes £0; false when it includes £0 ("too close to call"); null without data. */
+  function gapClear(row) {
+    if (!isNum(row.gapLo) || !isNum(row.gapHi)) return null;
+    return row.gapLo > 0 || row.gapHi < 0;
+  }
+
+  /* The gap's interval, stated for the type that sold for more, e.g. "95% CI £10,000 to £39,000". */
+  function gapInterval(row) {
+    if (!isNum(row.gapLo) || !isNum(row.gapHi)) return null;
+    var who = leader(row);
+    var lo = who === "flat" ? -row.gapHi : row.gapLo;
+    var hi = who === "flat" ? -row.gapLo : row.gapHi;
+    return {
+      text: "95% CI " + formatPounds(lo) + " to " + formatPounds(hi),
+      status: gapClear(row) ? "clear lead" : "too close to call"
+    };
+  }
+
+  /* Everything the fixed readout and the slider's aria-valuetext show for one quarter.
+     Keyboard, mouse and touch all call this with the same row, so they show the same text. */
+  function readout(row) {
+    var label = quarterLabel(row.q);
+    var sentence = gapSentence(row);
+    var interval = gapInterval(row);
+    var flat = { value: formatPounds(row.flat), sales: salesText(row.flatSales),
+      count: row.flatSales ? formatCount(row.flatSales, "sale", "sales") : "no sales" };
+    var terraced = { value: formatPounds(row.terraced), sales: salesText(row.terracedSales),
+      count: row.terracedSales ? formatCount(row.terracedSales, "sale", "sales") : "no sales" };
+    return {
+      quarter: label,
+      sentence: sentence,
+      phrase: gapPhrase(row),
+      interval: interval,
+      flat: flat,
+      terraced: terraced,
+      valueText: label + ". Flats and maisonettes " + flat.value + ", " + flat.sales +
+        ". Terraced houses " + terraced.value + ", " + terraced.sales + ". " + sentence +
+        (interval ? " " + interval.text + ", " + interval.status + "." : "")
+    };
+  }
+
+  /* Consecutive runs of the same leader, e.g. terraced ahead from index 39 to 45. */
+  function runs(quarters) {
+    var out = [], cur = null;
+    quarters.forEach(function (row, i) {
+      var who = leader(row);
+      if (cur && cur.leader === who) { cur.end = i; cur.length += 1; }
+      else { cur = { leader: who, start: i, end: i, length: 1 }; out.push(cur); }
+    });
+    return out;
+  }
+
+  function latestRun(quarters) { var r = runs(quarters); return r[r.length - 1]; }
+
+  function firstIndexWhere(quarters, who) {
+    for (var i = 0; i < quarters.length; i++) if (leader(quarters[i]) === who) return i;
+    return -1;
+  }
+
+  /* Quarters where the leader changes from the previous quarter (the line crossings). */
+  function crossings(quarters) {
+    var out = [];
+    for (var i = 1; i < quarters.length; i++) {
+      var a = leader(quarters[i - 1]), b = leader(quarters[i]);
+      if (a && b && a !== b) out.push({ index: i, q: quarters[i].q, leader: b });
+    }
+    return out;
+  }
+
+  function maxMedian(quarters) {
+    var m = 0;
+    quarters.forEach(function (r) {
+      SERIES.forEach(function (s) { if (isNum(r[s.key]) && r[s.key] > m) m = r[s.key]; });
+    });
+    return m;
+  }
+
+  /* Price axis from £0 to a round limit just above the largest median, aiming for
+     about `target` intervals (target 4 gives five gridlines including £0). */
+  function niceAxis(maxValue, target) {
+    target = target || 4;
+    var steps = [10000, 20000, 25000, 50000, 75000, 100000, 150000, 200000, 250000, 500000];
+    var best = null;
+    steps.forEach(function (step) {
+      var top = Math.ceil(maxValue / step) * step;
+      if (top <= maxValue) top += step;
+      var score = Math.abs(top / step - target) + (top - maxValue) / maxValue;
+      if (!best || score < best.score) best = { step: step, max: top, score: score };
+    });
+    var ticks = [];
+    for (var t = 0; t <= best.max + 1e-6; t += best.step) ticks.push(t);
+    return { max: best.max, step: best.step, ticks: ticks };
+  }
+
+  function linear(d0, d1, r0, r1) {
+    var k = (r1 - r0) / (d1 - d0);
+    function scale(v) { return r0 + (v - d0) * k; }
+    scale.invert = function (px) { return d0 + (px - r0) / k; };
+    return scale;
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* Hover and tap: the quarter nearest the pointer's x position. */
+  function nearestIndex(px, xScale, n) { return clamp(Math.round(xScale.invert(px)), 0, n - 1); }
+
+  /* Keyboard: left/right (and down/up) step one quarter; Page keys a year; Home/End the ends. */
+  function stepIndex(i, key, n) {
+    var next;
+    switch (key) {
+      case "ArrowLeft": case "ArrowDown": next = i - 1; break;
+      case "ArrowRight": case "ArrowUp": next = i + 1; break;
+      case "PageDown": next = i - 4; break;
+      case "PageUp": next = i + 4; break;
+      case "Home": next = 0; break;
+      case "End": next = n - 1; break;
+      default: return null;
+    }
+    return clamp(next, 0, n - 1);
+  }
+
+  function r2(v) { return Math.round(v * 100) / 100; }
+
+  /* Straight segments between consecutive quarters; a missing value breaks the line. */
+  function linePath(points) {
+    var d = "", pen = false;
+    points.forEach(function (p) {
+      if (!isNum(p.y)) { pen = false; return; }
+      d += (pen ? "L" : "M") + r2(p.x) + "," + r2(p.y);
+      pen = true;
+    });
+    return d;
+  }
+
+  /* The space between the two lines, split wherever they cross, tagged with which type
+     sold for more. Each piece is filled in that type's colour, so every lead and every
+     reversal is visible without reading a number. A missing value ends a piece. */
+  function gapAreas(quarters, x, y) {
+    var out = [], T = [], F = [], sign = 0;
+    function pathOf(pts) {
+      return "M" + pts.map(function (p) { return r2(p[0]) + "," + r2(p[1]); }).join("L") + "Z";
+    }
+    function close() {
+      if (T.length > 1 && sign !== 0) {
+        out.push({ leader: sign > 0 ? "terraced" : "flat", d: pathOf(T.concat(F.slice().reverse())) });
+      }
+      T = []; F = []; sign = 0;
+    }
+    for (var i = 0; i < quarters.length; i++) {
+      var r = quarters[i];
+      if (!isNum(r.flat) || !isNum(r.terraced)) { close(); continue; }
+      var d = r.terraced - r.flat;
+      var s = d > 0 ? 1 : d < 0 ? -1 : 0;
+      if (T.length && sign !== 0 && s !== 0 && s !== sign) {
+        var p = quarters[i - 1], d0 = p.terraced - p.flat, k = d0 / (d0 - d);
+        var c = [x(i - 1) + k * (x(i) - x(i - 1)), y(p.flat + k * (r.flat - p.flat))];
+        T.push(c); F.push(c);
+        close();
+        T.push(c); F.push(c);
+      }
+      T.push([x(i), y(r.terraced)]);
+      F.push([x(i), y(r.flat)]);
+      if (s !== 0 && sign === 0) sign = s;
+      if (s === 0 && sign !== 0) {           // lines meet exactly on a quarter
+        var pt = T[T.length - 1];
+        close();
+        T.push(pt); F.push(pt);
+      }
+    }
+    close();
+    return out;
+  }
+
+  /* Indices with a value but no neighbour on either side: drawn as dots, not segments. */
+  function isolatedIndexes(values) {
+    var out = [];
+    values.forEach(function (v, i) {
+      if (isNum(v) && !isNum(values[i - 1]) && !isNum(values[i + 1])) out.push(i);
+    });
+    return out;
+  }
+
+  /* End labels: keep each label centred on its line end unless two collide, then push
+     them apart just enough and report `moved` so the chart draws a leader line. */
+  function placeLabels(items, gapPx, lo, hi) {
+    var arr = items.map(function (it) {
+      return { id: it.id, target: it.y, y: it.y, h: it.h };
+    }).sort(function (a, b) { return a.target - b.target; });
+    var i;
+    for (i = 1; i < arr.length; i++) {
+      var minY = arr[i - 1].y + arr[i - 1].h / 2 + gapPx + arr[i].h / 2;
+      if (arr[i].y < minY) arr[i].y = minY;
+    }
+    var last = arr[arr.length - 1];
+    var over = last.y + last.h / 2 - hi;
+    if (over > 0) arr.forEach(function (a) { a.y -= over; });
+    var under = lo - (arr[0].y - arr[0].h / 2);
+    if (under > 0) arr.forEach(function (a) { a.y += under; });
+    arr.forEach(function (a) { a.moved = Math.abs(a.y - a.target) > 0.5; });
+    return arr;
+  }
+
+  function yearBands(quarters) {
+    var bands = [];
+    quarters.forEach(function (row, i) {
+      var y = parseQuarter(row.q).year;
+      var b = bands[bands.length - 1];
+      if (b && b.year === y) b.end = i; else bands.push({ year: y, start: i, end: i });
+    });
+    return bands;
+  }
+
+  /* Label every k-th year so labels never touch. */
+  function yearLabelStep(yearWidthPx, labelWidthPx) {
+    for (var k = 1; k <= 12; k++) if (k * yearWidthPx >= labelWidthPx + 12) return k;
+    return 12;
+  }
+
+  function joinList(items) {
+    if (items.length <= 1) return items.join("");
+    return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  }
+
+  function aheadClause(row) {
+    var who = leader(row);
+    if (who === "terraced") return "terraced houses were " + formatPounds(gap(row)) + " ahead";
+    if (who === "flat") return "flats were " + formatPounds(-gap(row)) + " ahead";
+    if (who === "equal") return "the two were level";
+    return "there was no comparison";
+  }
+
+  /* Short text description of the whole chart, generated from the data. */
+  function describe(quarters) {
+    var n = quarters.length, first = quarters[0], last = quarters[n - 1];
+    var parts = [
+      "Line chart of median sale prices in each quarter from " + quarterLabel(first.q) + " to " +
+        quarterLabel(last.q) + ", on one price scale starting at £0. Flats and maisonettes are " +
+        "a solid blue line; terraced houses are a dashed vermillion (orange-red) line. The space " +
+        "between them is shaded in the colour of the type that sold for more, and hatched in the " +
+        "quarters where the 95% interval for the difference includes £0.",
+      "In " + quarterLabel(first.q) + " the median flat sold for " + formatPounds(first.flat) +
+        " and the median terraced house for " + formatPounds(first.terraced) + ", so " + aheadClause(first) + "."
+    ];
+    var terr = runs(quarters).filter(function (r) { return r.leader === "terraced"; });
+    if (terr.length) {
+      var spans = terr.map(function (r) {
+        return r.length === 1 ? quarterLabel(quarters[r.start].q)
+          : quarterLabel(quarters[r.start].q) + " to " + quarterLabel(quarters[r.end].q);
+      });
+      parts.push("Terraced houses first sold for more in " + quarterLabel(quarters[terr[0].start].q) +
+        ". They were ahead in " + joinList(spans) + "; in the quarters between, flats were ahead again.");
+      var lr = latestRun(quarters);
+      if (lr.leader === "terraced" && lr.end === n - 1) {
+        parts.push("The latest run lasted " + numberWord(lr.length) +
+          " consecutive quarters, to the end of the series.");
+      }
+    }
+    parts.push("In " + quarterLabel(last.q) + " the median terraced house sold for " +
+      formatPounds(last.terraced) + " and the median flat for " + formatPounds(last.flat) +
+      ", so " + aheadClause(last) + ".");
+    var close = quarters.filter(function (r) { return gapClear(r) === false; });
+    if (close.length) {
+      parts.push("The difference is too close to call, because its 95% interval includes £0, in " +
+        close.length + " quarters: " + joinList(close.map(function (r) { return quarterLabel(r.q); })) + ".");
+    }
+    return parts.join(" ");
+  }
+
+  return {
+    SERIES: SERIES,
+    numberWord: numberWord,
+    roundPounds: roundPounds,
+    formatPounds: formatPounds,
+    formatAxis: formatAxis,
+    formatCount: formatCount,
+    quarterLabel: quarterLabel,
+    gap: gap,
+    leader: leader,
+    gapSentence: gapSentence,
+    gapShort: gapShort,
+    gapPhrase: gapPhrase,
+    gapClear: gapClear,
+    gapInterval: gapInterval,
+    readout: readout,
+    gapAreas: gapAreas,
+    runs: runs,
+    latestRun: latestRun,
+    firstIndexWhere: firstIndexWhere,
+    crossings: crossings,
+    maxMedian: maxMedian,
+    niceAxis: niceAxis,
+    linear: linear,
+    nearestIndex: nearestIndex,
+    stepIndex: stepIndex,
+    linePath: linePath,
+    isolatedIndexes: isolatedIndexes,
+    placeLabels: placeLabels,
+    yearBands: yearBands,
+    yearLabelStep: yearLabelStep,
+    describe: describe
+  };
+});
+
+</script>
+  <script>
+/* chart.js */
+/* Draws the chart from window.MANCHESTER_DATA (generated by pipeline/prepare.py)
+   using the pure helpers in model.js. Plain SVG, no libraries.
+
+   Layers, back to front: gridlines and axes; the gap between the lines (solid where
+   the 95% bootstrap interval excludes £0, hatched where it is too close to call);
+   the two series; the Q4 2024 annotation; end labels; the selection guide with
+   interval whiskers. */
+(function () {
+  "use strict";
+
+  var M = window.ChartModel;
+  var DATA = window.MANCHESTER_DATA;
+  var Q = DATA.quarters;
+  var N = Q.length;
+  var NS = "http://www.w3.org/2000/svg";
+  var INK = { text: "#172B3A", muted: "#4B5963", rule: "#DFE4E7", surface: "#FFFFFF" };
+  var FONT = "'Source Sans 3', Arial, sans-serif";
+  var LABEL_PX = 14;
+  var WASH = 0.16;                       // opacity of the solid gap shading
+
+  var plot = byId("plot");
+  var svg = byId("chart-svg");
+  var track = document.querySelector(".readout-track");
+  var box = byId("readout");
+  var ro = {
+    quarter: byId("ro-quarter"), gap: byId("ro-gap"), ci: byId("ro-ci"), status: byId("ro-status"),
+    flat: byId("ro-flat"), flatN: byId("ro-flat-n"),
+    terraced: byId("ro-terraced"), terracedN: byId("ro-terraced-n")
+  };
+
+  var run = M.latestRun(Q);
+  var showRun = run.leader === "terraced" && run.length >= 2;
+
+  var state = { index: N - 1, showGuide: false };
+  var geom = null, guide = null, lastWidth = 0;
+
+  function byId(id) { return document.getElementById(id); }
+
+  function el(name, attrs, parent, text) {
+    var node = document.createElementNS(NS, name);
+    for (var k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) node.setAttribute(k, attrs[k]);
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  var ctx = document.createElement("canvas").getContext("2d");
+  function textWidth(text, weight) {
+    ctx.font = (weight || 400) + " " + LABEL_PX + "px " + FONT;
+    return ctx.measureText(text).width;
+  }
+
+  function wrap(text, maxW, weight) {
+    var words = text.split(" "), lines = [], line = "";
+    words.forEach(function (w) {
+      var next = line ? line + " " + w : w;
+      if (line && textWidth(next, weight) > maxW) { lines.push(line); line = w; } else { line = next; }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function seriesOf(key) { return key === "terraced" ? M.SERIES[1] : M.SERIES[0]; }
+
+  function render() {
+    var width = Math.max(260, Math.floor(plot.clientWidth));
+    lastWidth = width;
+    var narrow = width < 560;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var axis = M.niceAxis(M.maxMedian(Q), 4);
+    var last = Q[N - 1];
+    var endNames = M.SERIES.map(function (s) { return narrow ? s.short : s.name; });
+    var endValues = M.SERIES.map(function (s) { return M.formatPounds(last[s.key]); });
+    var endW = Math.max.apply(null, endNames.map(function (t) { return textWidth(t); })
+      .concat(endValues.map(function (t) { return textWidth(t, 600); })));
+    var yLabW = Math.max.apply(null, axis.ticks.map(function (t) { return textWidth(M.formatAxis(t)); }));
+
+    var margin = { top: 12, right: Math.ceil(endW) + 20, bottom: 34, left: Math.ceil(yLabW) + 10 };
+    var plotH = narrow ? 260 : 400;
+    var plotW = width - margin.left - margin.right;
+    var height = margin.top + plotH + margin.bottom;
+    var x = M.linear(-0.5, N - 0.5, margin.left, margin.left + plotW);
+    var y = M.linear(0, axis.max, margin.top + plotH, margin.top);
+    var base = margin.top + plotH;
+    geom = { width: width, height: height, narrow: narrow, margin: margin, plotW: plotW, plotH: plotH, x: x, y: y };
+
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+
+    // 0. Definitions: hatch patterns (45 degrees) and the per-quarter clip regions.
+    var defs = el("defs", {}, svg);
+    M.SERIES.forEach(function (s) {
+      var p = el("pattern", { id: "hatch-" + s.key, patternUnits: "userSpaceOnUse", width: 6, height: 6,
+        patternTransform: "rotate(45)" }, defs);
+      el("rect", { width: 6, height: 6, fill: s.color, "fill-opacity": 0.05 }, p);
+      el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: s.color, "stroke-opacity": 0.7, "stroke-width": 1.3 }, p);
+    });
+    var clipClear = el("clipPath", { id: "clip-clear" }, defs);
+    var clipClose = el("clipPath", { id: "clip-close" }, defs);
+    Q.forEach(function (r, i) {
+      var c = M.gapClear(r);
+      if (c === null) return;
+      el("rect", { x: x(i - 0.5), y: margin.top, width: x(i + 0.5) - x(i - 0.5), height: plotH },
+        c ? clipClear : clipClose);
+    });
+
+    // 1. Price gridlines and labels: light, solid, recessive.
+    var grid = el("g", { "class": "grid" }, svg);
+    axis.ticks.forEach(function (t) {
+      el("line", {
+        x1: margin.left, x2: margin.left + plotW, y1: y(t), y2: y(t),
+        stroke: t === 0 ? INK.muted : INK.rule, "stroke-opacity": t === 0 ? 0.55 : 1,
+        "stroke-width": 1, "shape-rendering": "crispEdges"
+      }, grid);
+      el("text", {
+        x: margin.left - 8, y: y(t), dy: "0.32em", "text-anchor": "end",
+        fill: INK.muted, "font-size": LABEL_PX, "class": "num"
+      }, grid, M.formatAxis(t));
+    });
+
+    // 2. Year axis: ticks at year boundaries, labels centred on each year's quarters.
+    var bands = M.yearBands(Q);
+    var labStep = M.yearLabelStep((plotW / N) * 4, textWidth("2015"));
+    var xaxis = el("g", { "class": "x-axis" }, svg);
+    bands.forEach(function (b, i) {
+      if (i > 0) {
+        el("line", { x1: x(b.start - 0.5), x2: x(b.start - 0.5), y1: base, y2: base + 5,
+          stroke: INK.muted, "stroke-opacity": 0.55, "shape-rendering": "crispEdges" }, xaxis);
+      }
+      if (i % labStep === 0) {
+        el("text", { x: x((b.start + b.end) / 2), y: base + 22, "text-anchor": "middle",
+          fill: INK.muted, "font-size": LABEL_PX, "class": "num" }, xaxis, String(b.year));
+      }
+    });
+
+    // 3. The gap, in the colour of whichever type sold for more: solid where the lead
+    //    is clear of sampling noise, hatched where the 95% interval includes £0.
+    var areas = M.gapAreas(Q, x, y);
+    var solid = el("g", { "class": "gaps gaps-clear", "clip-path": "url(#clip-clear)" }, svg);
+    var hatched = el("g", { "class": "gaps gaps-close", "clip-path": "url(#clip-close)" }, svg);
+    areas.forEach(function (a) {
+      var s = seriesOf(a.leader);
+      el("path", { d: a.d, fill: s.color, "fill-opacity": WASH, "class": "gap-area gap-" + a.leader }, solid);
+      el("path", { d: a.d, fill: "url(#hatch-" + s.key + ")", "class": "gap-hatch gap-" + a.leader }, hatched);
+    });
+
+    // 4. The two series: same 2px weight, straight segments, gaps where a group is missing.
+    var lines = el("g", { "class": "series" }, svg);
+    M.SERIES.forEach(function (s) {
+      var values = Q.map(function (r) { return r[s.key]; });
+      el("path", {
+        d: M.linePath(values.map(function (v, i) { return { x: x(i), y: v === null ? null : y(v) }; })),
+        fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round",
+        "stroke-linecap": s.dash ? "butt" : "round", "stroke-dasharray": s.dash || null,
+        "class": "line line-" + s.key
+      }, lines);
+      M.isolatedIndexes(values).forEach(function (i) {
+        el("circle", { cx: x(i), cy: y(values[i]), r: 2.5, fill: s.color }, lines);
+      });
+    });
+
+    // 5. The one annotation: Q4 2024, start of the run.
+    if (showRun) drawCallout(run.start, narrow);
+
+    // 6. End labels: type and price beside each line's last point.
+    drawEndLabels(narrow);
+
+    // 7. Selection guide with the 95% interval of each median as a whisker.
+    guide = el("g", { "class": "guide", visibility: "hidden", "pointer-events": "none" }, svg);
+    guide.line = el("line", { y1: margin.top, y2: base, stroke: INK.text, "stroke-width": 1,
+      "shape-rendering": "crispEdges" }, guide);
+    guide.whiskers = M.SERIES.map(function (s) {
+      var g = el("g", { "class": "whisker whisker-" + s.key }, guide);
+      return {
+        g: g,
+        stem: el("line", { stroke: s.color, "stroke-width": 1.5 }, g),
+        top: el("line", { stroke: s.color, "stroke-width": 1.5 }, g),
+        bottom: el("line", { stroke: s.color, "stroke-width": 1.5 }, g)
+      };
+    });
+    guide.dots = M.SERIES.map(function (s) {
+      return el("circle", { r: 4.5, fill: s.color, stroke: INK.surface, "stroke-width": 2 }, guide);
+    });
+
+    update();
+  }
+
+  function drawCallout(i, narrow) {
+    var x = geom.x, y = geom.y, row = Q[i];
+    var g = el("g", { "class": "callout" }, svg);
+    var yF = y(row.flat), yT = y(row.terraced);
+    var topY = Math.min(yF, yT), lowY = Math.max(yF, yT);
+
+    el("line", { x1: x(i), x2: x(i), y1: topY, y2: lowY, stroke: INK.text, "stroke-width": 1.5 }, g);
+
+    var maxW = narrow ? Math.min(150, geom.plotW * 0.75) : 240;
+    var head = wrap(M.quarterLabel(row.q) + ": terraces " + M.formatPounds(M.gap(row)) + " ahead", maxW, 600);
+    var body = wrap("Start of " + M.numberWord(run.length) + " consecutive quarters with terraces ahead.",
+      narrow ? maxW : 195);
+    var lines = head.map(function (t) { return { t: t, w: 600 }; })
+      .concat(body.map(function (t) { return { t: t, w: 400 }; }));
+    var lineH = 18;
+    var right = x(i) - 10;
+    var w = Math.max.apply(null, lines.map(function (l) { return textWidth(l.t, l.w); }));
+
+    // Sit the text below every line segment it spans, so it never covers a path.
+    var from = Math.max(0, Math.floor(x.invert(right - w)));
+    var lowest = Infinity;
+    for (var k = from; k <= i; k++) {
+      M.SERIES.forEach(function (s) { if (Q[k][s.key] !== null) lowest = Math.min(lowest, Q[k][s.key]); });
+    }
+    var top = Math.max(y(lowest) + 16, lowY + 22);
+    top = Math.min(top, geom.margin.top + geom.plotH - lineH * lines.length - 6);
+
+    el("line", { x1: x(i), x2: x(i), y1: lowY + 6, y2: top + lineH * Math.min(2, lines.length) - 4,
+      stroke: INK.muted, "stroke-width": 1 }, g);
+    var text = el("text", { x: right, y: top + 13, "text-anchor": "end", fill: INK.text,
+      "font-size": LABEL_PX, "class": "callout-text" }, g);
+    lines.forEach(function (l, n) {
+      el("tspan", { x: right, dy: n === 0 ? 0 : lineH, "font-weight": l.w }, text, l.t);
+    });
+
+    M.SERIES.forEach(function (s) {
+      el("circle", { cx: x(i), cy: y(row[s.key]), r: 4.5, fill: s.color, stroke: INK.surface,
+        "stroke-width": 2 }, g);
+    });
+  }
+
+  function drawEndLabels(narrow) {
+    var x = geom.x, y = geom.y, i = N - 1, row = Q[i];
+    var g = el("g", { "class": "end-labels" }, svg);
+    var items = M.SERIES.filter(function (s) { return row[s.key] !== null; }).map(function (s) {
+      return { id: s.key, y: y(row[s.key]), h: 36 };
+    });
+    var placed = M.placeLabels(items, 4, geom.margin.top - 4, geom.margin.top + geom.plotH + 10);
+    placed.forEach(function (p) {
+      var s = seriesOf(p.id);
+      var lx = x(i) + (p.moved ? 18 : 11);
+      if (p.moved) {
+        el("polyline", { points: [x(i) + 5, p.target, lx - 4, p.y].join(" "), fill: "none",
+          stroke: INK.muted, "stroke-width": 1 }, g);
+      }
+      el("circle", { cx: x(i), cy: p.target, r: 4.5, fill: s.color, stroke: INK.surface, "stroke-width": 2 }, g);
+      var t = el("text", { x: lx, y: p.y - 3, fill: INK.text, "font-size": LABEL_PX, "class": "end-label" }, g);
+      el("tspan", { x: lx, dy: 0 }, t, narrow ? s.short : s.name);
+      el("tspan", { x: lx, dy: 17, "font-weight": 600, "class": "num" }, t, M.formatPounds(row[s.key]));
+    });
+  }
+
+  function placeReadout(gx) {
+    // Measure at left:0 so the box's width is never squeezed by its previous position.
+    box.classList.remove("flip", "centred");
+    box.style.left = "0px";
+    var tw = track.clientWidth, bw = box.offsetWidth;
+    var left;
+    if (gx + bw <= tw) {
+      left = gx;
+    } else if (gx - bw >= 0) {
+      box.classList.add("flip");
+      left = gx - box.offsetWidth;
+    } else {
+      box.classList.add("centred");
+      bw = box.offsetWidth;
+      left = Math.max(0, Math.min(gx - bw / 2, tw - bw));
+    }
+    box.style.left = Math.round(left) + "px";
+  }
+
+  function update() {
+    var row = Q[state.index];
+    var r = M.readout(row);
+    ro.quarter.textContent = r.quarter;
+    ro.gap.textContent = r.phrase;
+    ro.ci.textContent = r.interval ? r.interval.text : "";
+    ro.status.textContent = r.interval ? r.interval.status : "";
+    ro.status.className = r.interval && r.interval.status === "too close to call" ? "too-close" : "";
+    ro.flat.textContent = r.flat.value;
+    ro.flatN.textContent = r.flat.count;
+    ro.terraced.textContent = r.terraced.value;
+    ro.terracedN.textContent = r.terraced.count;
+    plot.setAttribute("aria-valuenow", String(state.index + 1));
+    plot.setAttribute("aria-valuetext", r.valueText);
+
+    if (!guide || !geom) return;
+    var gx = geom.x(state.index);
+    placeReadout(gx);
+    guide.setAttribute("visibility", state.showGuide ? "visible" : "hidden");
+    guide.line.setAttribute("x1", gx);
+    guide.line.setAttribute("x2", gx);
+    M.SERIES.forEach(function (s, k) {
+      var v = row[s.key], lo = row[s.lo], hi = row[s.hi];
+      var dx = k === 0 ? -4 : 4;                       // side by side so both stay visible
+      var wsk = guide.whiskers[k], ok = v !== null && lo !== null && lo !== undefined;
+      wsk.g.setAttribute("visibility", ok ? "inherit" : "hidden");
+      if (ok) {
+        var x0 = gx + dx;
+        set(wsk.stem, { x1: x0, x2: x0, y1: geom.y(lo), y2: geom.y(hi) });
+        set(wsk.top, { x1: x0 - 3, x2: x0 + 3, y1: geom.y(hi), y2: geom.y(hi) });
+        set(wsk.bottom, { x1: x0 - 3, x2: x0 + 3, y1: geom.y(lo), y2: geom.y(lo) });
+      }
+      guide.dots[k].setAttribute("visibility", v === null ? "hidden" : "inherit");
+      guide.dots[k].setAttribute("cx", gx + dx);
+      guide.dots[k].setAttribute("cy", v === null ? 0 : geom.y(v));
+    });
+  }
+
+  function set(node, attrs) { for (var k in attrs) node.setAttribute(k, attrs[k]); }
+
+  function select(i) {
+    if (i === state.index && state.showGuide) return;
+    state.index = i;
+    state.showGuide = true;
+    update();
+  }
+
+  // Hover and tap pick the nearest quarter.
+  function fromPointer(ev) {
+    if (!geom) return;
+    var rect = svg.getBoundingClientRect();
+    var px = (ev.clientX - rect.left) * (geom.width / rect.width);
+    select(M.nearestIndex(px, geom.x, N));
+  }
+  svg.addEventListener("pointermove", fromPointer);
+  svg.addEventListener("pointerdown", fromPointer);
+
+  // Keyboard: one focusable slider; arrows step a quarter.
+  plot.addEventListener("keydown", function (ev) {
+    var next = M.stepIndex(state.index, ev.key, N);
+    if (next === null) return;
+    ev.preventDefault();
+    state.index = next;
+    state.showGuide = true;
+    update();
+  });
+  plot.addEventListener("focus", function () { state.showGuide = true; update(); });
+
+  // Screen-reader table and description (visually hidden).
+  function buildTable() {
+    var body = byId("table-body");
+    Q.forEach(function (row) {
+      var tr = document.createElement("tr");
+      var iv = M.gapInterval(row);
+      [M.quarterLabel(row.q), M.formatPounds(row.flat), M.formatPounds(row.terraced), M.gapShort(row),
+        iv ? iv.text + ", " + iv.status : "", M.formatCount(row.flatSales, "sale", "sales"),
+        M.formatCount(row.terracedSales, "sale", "sales")]
+        .forEach(function (c, k) {
+          var td = document.createElement(k === 0 ? "th" : "td");
+          if (k === 0) td.setAttribute("scope", "row");
+          td.textContent = c;
+          tr.appendChild(td);
+        });
+      body.appendChild(tr);
+    });
+    byId("chart-description").textContent = M.describe(Q);
+  }
+
+  buildTable();
+  render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+  if (window.ResizeObserver) {
+    var pending = false;
+    new ResizeObserver(function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () {
+        pending = false;
+        if (Math.floor(plot.clientWidth) !== lastWidth) render();
+      });
+    }).observe(plot);
+  } else {
+    window.addEventListener("resize", render);
+  }
+
+  // Small hook for the browser tests (tests/browser.mjs).
+  window.ManchesterChart = {
+    pointFor: function (i) {
+      var rect = svg.getBoundingClientRect();
+      var k = rect.width / geom.width;
+      return { x: rect.left + geom.x(i) * k, y: rect.top + (geom.margin.top + geom.plotH * 0.5) * k };
+    },
+    selectedIndex: function () { return state.index; },
+    narrow: function () { return geom.narrow; }
+  };
+})();
+
+</script>
+</body>
+</html>
